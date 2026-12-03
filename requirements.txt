@@ -3,3 +3,4 @@ uvicorn
 pyjwt
 python-dotenv
 psycopg[binary]
+python-multipart
