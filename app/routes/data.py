@@ -1,8 +1,8 @@
 import datetime as dt
-import os
-import uuid
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile, File, Form
+
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
+
 from app.database import db
 from app.security import current_user_id
 
@@ -111,44 +111,6 @@ def save_note(body: NoteIn, user_id: int = Depends(uid)):
         conn.execute("INSERT INTO notes (user_id, note_date, text) VALUES (?, ?, ?)", (user_id, body.date, body.text.strip()))
     conn.commit()
     conn.close()
-    return {"ok": True}
-
-# ---------- Файлы ----------
-UPLOAD_DIR = "uploads"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-
-@router.post("/files/upload")
-async def upload_file(
-    file: UploadFile = File(...),
-    date: str = Form(...),
-    user_id: int = Depends(uid)
-):
-    # 1. Генерируем уникальное имя файла, чтобы не перезаписывать одинаковые
-    ext = os.path.splitext(file.filename)[1]
-    unique_name = f"{uuid.uuid4().hex}{ext}"
-    file_path = os.path.join(UPLOAD_DIR, unique_name)
-
-    # 2. Сохраняем файл на диск
-    with open(file_path, "wb") as buffer:
-        buffer.write(await file.read())
-
-    # 3. Сохраняем запись в БД (используем твою функцию run)
-    run(
-        "INSERT INTO files (user_id, file_date, name) VALUES (?, ?, ?)",
-        (user_id, date, file.filename) # Сохраняем оригинальное имя для отображения
-    )
-
-    return {"ok": True, "filename": file.filename}
-
-
-@router.delete("/files/{file_id}")
-def delete_file(file_id: int, user_id: int = Depends(uid)):
-    # 1. Удаляем из БД
-    run("DELETE FROM files WHERE id = ? AND user_id = ?", (file_id, user_id))
-    
-    # (Опционально) можно удалить и сам файл с диска, но для этого нужно знать его имя.
-    # Если хочешь удалять с диска, нужно сначала получить имя файла из БД.
-    
     return {"ok": True}
 
 
